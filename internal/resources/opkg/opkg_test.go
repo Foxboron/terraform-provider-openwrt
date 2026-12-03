@@ -491,6 +491,12 @@ func TestAcc_ProviderApiAreFailing(t *testing.T) {
 							t.Logf("Get method called")
 							return theRPC, nil
 						}).
+						Times(2) // plan and apply
+
+					theRPC.
+						EXPECT().
+						CheckPackage(gomock.Any(), "curl").
+						Return(luci.PackageInfo{}, nil).
 						Times(1)
 
 					theRPC.
@@ -525,6 +531,12 @@ func TestAcc_ProviderApiAreFailing(t *testing.T) {
 							t.Logf("Get method called")
 							return theRPC, nil
 						}).
+						Times(2) // plan and apply
+
+					theRPC.
+						EXPECT().
+						CheckPackage(gomock.Any(), "curl").
+						Return(luci.PackageInfo{}, nil).
 						Times(1)
 
 					theRPC.
@@ -768,6 +780,123 @@ func TestAccOpkg_CheckPackageInUpdateIsFailing(t *testing.T) {
           packages = ["curl"]
         }`,
 				ExpectError: regexp.MustCompile(luci.ErrPackageNotFound.Error()),
+			},
+		},
+	})
+}
+
+// TestAccOpkg_IndexNotUpdatedWhenNothingToInstall: plan, apply and refresh never refresh the
+// package index when every package is already installed.
+func TestAccOpkg_IndexNotUpdatedWhenNothingToInstall(t *testing.T) {
+	os.Setenv("TF_ACC", "1")    //nolint:errcheck
+	defer os.Unsetenv("TF_ACC") //nolint:errcheck
+
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	rpcFactory := mocks.NewMockRPCFactory(ctrl)
+	testAccProtoV6ProviderFactories := testutil.TestAccFactories(rpcFactory)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				PreConfig: func() {
+					theRPC := mocks.NewMockRPC(ctrl)
+
+					prepareMockProvider(t, rpcFactory, theRPC)
+
+					theRPC.
+						EXPECT().
+						CheckPackage(gomock.Any(), "curl").
+						Return(luci.PackageInfo{Version: "test", Status: luci.Status{Installed: true}}, nil).
+						AnyTimes()
+
+					theRPC.
+						EXPECT().
+						RemovePackages(gomock.Any(), "curl").
+						Return(nil).
+						Times(1)
+				},
+				Config: `
+				provider "openwrt" {
+					user = "root"
+					password = "test"
+					remote = "http://test.lan:8080"
+				}
+        resource "openwrt_opkg" "test" {
+          packages = ["curl"]
+        }`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
+			},
+		},
+	})
+}
+
+// TestAccOpkg_IndexUpdateFailureBlocksInstallOnUpdate: when adding a package to an existing
+// resource, a failed index refresh fails the apply without installing anything.
+func TestAccOpkg_IndexUpdateFailureBlocksInstallOnUpdate(t *testing.T) {
+	os.Setenv("TF_ACC", "1")    //nolint:errcheck
+	defer os.Unsetenv("TF_ACC") //nolint:errcheck
+
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	rpcFactory := mocks.NewMockRPCFactory(ctrl)
+	testAccProtoV6ProviderFactories := testutil.TestAccFactories(rpcFactory)
+	theRPC := mocks.NewMockRPC(ctrl)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				PreConfig: func() {
+					prepareMockProvider(t, rpcFactory, theRPC)
+
+					theRPC.
+						EXPECT().
+						CheckPackage(gomock.Any(), "curl").
+						Return(luci.PackageInfo{Version: "test", Status: luci.Status{Installed: true}}, nil).
+						AnyTimes()
+
+					theRPC.
+						EXPECT().
+						RemovePackages(gomock.Any(), "curl").
+						Return(nil).
+						Times(1)
+				},
+				Config: `
+				provider "openwrt" {
+					user = "root"
+					password = "test"
+					remote = "http://test.lan:8080"
+				}
+        resource "openwrt_opkg" "test" {
+          packages = ["curl"]
+        }`,
+			},
+			{
+				PreConfig: func() {
+					theRPC.
+						EXPECT().
+						UpdatePackages(gomock.Any()).
+						Return(this_http.ErrMarshal).
+						Times(1)
+				},
+				Config: `
+				provider "openwrt" {
+					user = "root"
+					password = "test"
+					remote = "http://test.lan:8080"
+				}
+        resource "openwrt_opkg" "test" {
+          packages = ["curl", "wget"]
+        }`,
+				ExpectError: regexp.MustCompile(this_http.ErrMarshal.Error()),
 			},
 		},
 	})

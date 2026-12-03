@@ -84,7 +84,7 @@ func (c opkgResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 	}
 }
 
-func (c *opkgResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (c *opkgResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	data := req.ProviderData
 	if data == nil {
 		return
@@ -95,13 +95,16 @@ func (c *opkgResource) Configure(ctx context.Context, req resource.ConfigureRequ
 		return
 	}
 
-	err := opkgFacade.UpdatePackages(ctx)
-	if err != nil {
-		resp.Diagnostics.AddError("packages update in error", err.Error())
-		return
-	}
-
 	c.opkgFacade = opkgFacade
+}
+
+// installPackages refreshes the package index only when something is about to be installed,
+// so plan and refresh never depend on the package feeds being reachable.
+func (c opkgResource) installPackages(ctx context.Context, packages []string) error {
+	if err := c.opkgFacade.UpdatePackages(ctx); err != nil {
+		return fmt.Errorf("packages update in error: %w", err)
+	}
+	return c.opkgFacade.InstallPackages(ctx, packages...)
 }
 
 func (c opkgResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -139,7 +142,7 @@ func (c opkgResource) Create(ctx context.Context, req resource.CreateRequest, re
 
 	if len(toInstall) > 0 {
 
-		if err := c.opkgFacade.InstallPackages(ctx, toInstall...); err != nil {
+		if err := c.installPackages(ctx, toInstall); err != nil {
 			resp.Diagnostics.AddError("failed to install packages", fmt.Sprintf("[%s]: %v", strings.Join(toInstall, ", "), err))
 			return
 		}
@@ -246,7 +249,7 @@ func (c opkgResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	}
 
 	if len(packagesToInstall) > 0 {
-		if err := c.opkgFacade.InstallPackages(ctx, packagesToInstall...); err != nil {
+		if err := c.installPackages(ctx, packagesToInstall); err != nil {
 			resp.Diagnostics.AddError("failed to install package", fmt.Sprintf("[%s]: %v", strings.Join(packagesToInstall, ", "), err))
 			return
 		}
