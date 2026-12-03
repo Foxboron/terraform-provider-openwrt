@@ -4,7 +4,6 @@
 package fs
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"path"
@@ -118,11 +117,9 @@ func (c configFileResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	// Logic taken from the local_file provider
-	if !bytes.Equal(b, []byte(state.Content.ValueString())) {
-		resp.State.RemoveResource(ctx)
-		return
-	}
+	// Read stores the remote content as is, so out-of-band changes show up as an in-place
+	// update with a diff instead of a silent re-create.
+	state.Content = types.StringValue(string(b))
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
