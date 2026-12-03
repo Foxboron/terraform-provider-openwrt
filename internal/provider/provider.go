@@ -70,18 +70,18 @@ The JSON RPC API requires a couple of packages to be used. Please see [Using the
 		Description: "Terraform, or OpenTofu, provider to manage openwrt routers",
 		Attributes: map[string]schema.Attribute{
 			"user": schema.StringAttribute{
-				MarkdownDescription: `The password of the account. Optionally OPENWRT_USER env variable can be set and used to specify the user. One between this attribute or the env variable must be set`,
-				Description:         `The password of the account. Optionally OPENWRT_USER env variable can be set and used to specify the user. One between this attribute or the env variable must be set`,
+				MarkdownDescription: `The username of the admin account. Optionally OPENWRT_USER env variable can be set and used to specify the user. One between this attribute or the env variable must be set`,
+				Description:         `The username of the admin account. Optionally OPENWRT_USER env variable can be set and used to specify the user. One between this attribute or the env variable must be set`,
 				Optional:            true,
 			},
 			"password": schema.StringAttribute{
-				MarkdownDescription: `The URL of the JSON RPC API. Optionally OPENWRT_PASSWORD env variable can be set and used to specify the password. One between this attribute or the env variable must be set`,
-				Description:         `The URL of the JSON RPC API. Optionally OPENWRT_PASSWORD env variable can be set and used to specify the password. One between this attribute or the env variable must be set`,
+				MarkdownDescription: `The password of the account. Optionally OPENWRT_PASSWORD env variable can be set and used to specify the password. One between this attribute or the env variable must be set`,
+				Description:         `The password of the account. Optionally OPENWRT_PASSWORD env variable can be set and used to specify the password. One between this attribute or the env variable must be set`,
 				Optional:            true,
 			},
 			"remote": schema.StringAttribute{
-				MarkdownDescription: `The username of the admin account. Optionally OPENWRT_REMOTE env variable can be set and used to specify the remote url. One between this attribute or the env variable must be set`,
-				Description:         `The username of the admin account. Optionally OPENWRT_REMOTE env variable can be set and used to specify the remote url. One between this attribute or the env variable must be set`,
+				MarkdownDescription: `The URL of the JSON RPC API. Optionally OPENWRT_REMOTE env variable can be set and used to specify the remote url. One between this attribute or the env variable must be set`,
+				Description:         `The URL of the JSON RPC API. Optionally OPENWRT_REMOTE env variable can be set and used to specify the remote url. One between this attribute or the env variable must be set`,
 				Optional:            true,
 			},
 			"api_timeouts": schema.SingleNestedAttribute{
