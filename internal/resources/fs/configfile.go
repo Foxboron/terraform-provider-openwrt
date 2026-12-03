@@ -158,18 +158,18 @@ func (c configFileResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 
-	path := path.Join(etcConfig, state.Name.ValueString())
-	err := c.provider.RemoveFile(ctx, path)
-	if err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Failed to delete config file %q", state.Name.ValueString()), err.Error())
-		return
-	}
-
+	// Delete settles pending uci changes before removing the file: uci cannot commit or
+	// revert a config that no longer exists.
 	if state.Commit.ValueBool() {
 		if err := c.provider.CommitOrRevert(ctx, state.Name.ValueString()); err != nil {
 			resp.Diagnostics.AddError("failed to commit or revert", err.Error())
 			return
 		}
+	}
+
+	path := path.Join(etcConfig, state.Name.ValueString())
+	if err := c.provider.RemoveFile(ctx, path); err != nil {
+		resp.Diagnostics.AddError(fmt.Sprintf("Failed to delete config file %q", state.Name.ValueString()), err.Error())
 	}
 }
 
